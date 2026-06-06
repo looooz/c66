@@ -7,3 +7,5 @@ from app.routes.repairs import repairs_bp
 from app.routes.statistics import statistics_bp
 from app.routes.reminders import reminders_bp
 from app.routes.exports import exports_bp
+from app.routes.uploads import uploads_bp
+from app.routes.bills import bills_bp

@@ -75,11 +75,15 @@ const Dashboard = {
             <div class="charts-grid">
                 <div class="chart-container">
                     <h3>月度收入趋势</h3>
-                    <canvas ref="incomeChart"></canvas>
+                    <div class="chart-wrapper">
+                        <canvas ref="incomeChart"></canvas>
+                    </div>
                 </div>
                 <div class="chart-container">
                     <h3>支出类型占比</h3>
-                    <canvas ref="expenseChart"></canvas>
+                    <div class="chart-wrapper">
+                        <canvas ref="expenseChart"></canvas>
+                    </div>
                 </div>
             </div>
             
@@ -108,9 +112,22 @@ const Dashboard = {
         const overview = ref({});
         const incomeChart = ref(null);
         const expenseChart = ref(null);
+        let incomeChartInstance = null;
+        let expenseChartInstance = null;
         
         const formatMoney = (val) => {
             return Number(val || 0).toLocaleString('zh-CN');
+        };
+        
+        const destroyCharts = () => {
+            if (incomeChartInstance) {
+                incomeChartInstance.destroy();
+                incomeChartInstance = null;
+            }
+            if (expenseChartInstance) {
+                expenseChartInstance.destroy();
+                expenseChartInstance = null;
+            }
         };
         
         const loadData = async () => {
@@ -120,8 +137,10 @@ const Dashboard = {
             const expenseData = await api('/statistics/expense-types') || [];
             
             setTimeout(() => {
+                destroyCharts();
+                
                 if (incomeChart.value) {
-                    new Chart(incomeChart.value, {
+                    incomeChartInstance = new Chart(incomeChart.value, {
                         type: 'line',
                         data: {
                             labels: monthlyData.map(d => d.month.slice(5)),
@@ -134,22 +153,32 @@ const Dashboard = {
                                 tension: 0.4
                             }]
                         },
-                        options: { responsive: true, maintainAspectRatio: false }
+                        options: {
+                            responsive: true,
+                            maintainAspectRatio: false,
+                            plugins: { legend: { display: true, position: 'top' } },
+                            scales: { y: { beginAtZero: true } }
+                        }
                     });
                 }
                 
-                if (expenseChart.value && expenseData.length > 0) {
+                if (expenseChart.value) {
                     const colors = ['#4fc3f7', '#ff9800', '#4caf50', '#ff5757', '#9c27b0', '#00bcd4'];
-                    new Chart(expenseChart.value, {
+                    const data = expenseData.length > 0 ? expenseData : [{ expense_type: '暂无数据', total: 1 }];
+                    expenseChartInstance = new Chart(expenseChart.value, {
                         type: 'doughnut',
                         data: {
-                            labels: expenseData.map(d => d.expense_type),
+                            labels: data.map(d => d.expense_type),
                             datasets: [{
-                                data: expenseData.map(d => d.total),
-                                backgroundColor: colors.slice(0, expenseData.length)
+                                data: data.map(d => d.total),
+                                backgroundColor: colors.slice(0, data.length)
                             }]
                         },
-                        options: { responsive: true, maintainAspectRatio: false }
+                        options: {
+                            responsive: true,
+                            maintainAspectRatio: false,
+                            plugins: { legend: { position: 'bottom' } }
+                        }
                     });
                 }
             }, 100);
@@ -381,16 +410,19 @@ const Tenants = {
                         <div class="form-row">
                             <div class="form-group">
                                 <label>姓名 *</label>
-                                <input v-model="form.name" placeholder="租客姓名">
+                                <input v-model="form.name" :class="{ error: errors.name }" placeholder="租客姓名">
+                                <div class="error-text" v-if="errors.name">{{ errors.name }}</div>
                             </div>
                             <div class="form-group">
                                 <label>联系电话</label>
-                                <input v-model="form.phone" placeholder="手机号码">
+                                <input v-model="form.phone" :class="{ error: errors.phone }" placeholder="11位手机号码">
+                                <div class="error-text" v-if="errors.phone">{{ errors.phone }}</div>
                             </div>
                         </div>
                         <div class="form-group">
                             <label>身份证号</label>
-                            <input v-model="form.id_card" placeholder="身份证号码">
+                            <input v-model="form.id_card" :class="{ error: errors.id_card }" placeholder="15或18位身份证号">
+                            <div class="error-text" v-if="errors.id_card">{{ errors.id_card }}</div>
                         </div>
                         <div class="form-row">
                             <div class="form-group">
@@ -399,7 +431,8 @@ const Tenants = {
                             </div>
                             <div class="form-group">
                                 <label>紧急联系电话</label>
-                                <input v-model="form.emergency_phone" placeholder="紧急联系电话">
+                                <input v-model="form.emergency_phone" :class="{ error: errors.emergency_phone }" placeholder="11位手机号码">
+                                <div class="error-text" v-if="errors.emergency_phone">{{ errors.emergency_phone }}</div>
                             </div>
                         </div>
                         <div class="form-row">
@@ -426,6 +459,39 @@ const Tenants = {
         const showModal = ref(false);
         const editing = ref(null);
         const form = ref({});
+        const errors = ref({});
+        
+        const validatePhone = (phone) => {
+            if (!phone) return true;
+            return /^1[3-9]\d{9}$/.test(phone);
+        };
+        
+        const validateIdCard = (idCard) => {
+            if (!idCard) return true;
+            return /(^\d{15}$)|(^\d{18}$)|(^\d{17}(\d|X|x)$)/.test(idCard);
+        };
+        
+        const validateForm = () => {
+            errors.value = {};
+            
+            if (!form.value.name) {
+                errors.value.name = '请填写姓名';
+            }
+            
+            if (form.value.phone && !validatePhone(form.value.phone)) {
+                errors.value.phone = '手机号格式不正确';
+            }
+            
+            if (form.value.id_card && !validateIdCard(form.value.id_card)) {
+                errors.value.id_card = '身份证号格式不正确';
+            }
+            
+            if (form.value.emergency_phone && !validatePhone(form.value.emergency_phone)) {
+                errors.value.emergency_phone = '紧急联系电话格式不正确';
+            }
+            
+            return Object.keys(errors.value).length === 0;
+        };
         
         const loadData = async () => {
             tenants.value = await api('/tenants/') || [];
@@ -437,12 +503,14 @@ const Tenants = {
                 name: '', phone: '', id_card: '', emergency_contact: '',
                 emergency_phone: '', occupation: '', notes: ''
             };
+            errors.value = {};
             showModal.value = true;
         };
         
         const save = async () => {
-            if (!form.value.name) {
-                showToast('请填写姓名', 'error');
+            if (!validateForm()) {
+                const firstError = Object.values(errors.value)[0];
+                showToast(firstError, 'error');
                 return;
             }
             
@@ -474,7 +542,7 @@ const Tenants = {
         
         onMounted(loadData);
         
-        return { tenants, showModal, editing, form, openModal, save, deleteItem };
+        return { tenants, showModal, editing, form, errors, openModal, save, deleteItem };
     }
 };
 
@@ -498,6 +566,7 @@ const Contracts = {
                             <th>起租日期</th>
                             <th>结束日期</th>
                             <th>月租金</th>
+                            <th>附件</th>
                             <th>状态</th>
                             <th>操作</th>
                         </tr>
@@ -510,6 +579,15 @@ const Contracts = {
                             <td>{{ item.start_date }}</td>
                             <td>{{ item.end_date }}</td>
                             <td>¥{{ formatMoney(item.monthly_rent) }}</td>
+                            <td>
+                                <template v-if="item.attachment">
+                                    <a :href="getAttachmentUrl(item.attachment)" target="_blank" 
+                                       class="btn btn-sm btn-secondary" style="padding: 4px 8px;">
+                                        <i class="ri-attachment-line"></i> 查看
+                                    </a>
+                                </template>
+                                <span v-else style="color: #999; font-size: 12px;">无</span>
+                            </td>
                             <td>
                                 <span class="status-tag" :class="item.status">
                                     {{ statusText(item.status) }}
@@ -614,6 +692,30 @@ const Contracts = {
                                 <input type="number" v-model="form.payment_day" min="1" max="31" placeholder="1-31">
                             </div>
                         </div>
+                        <div class="form-group">
+                            <label>合同附件</label>
+                            <div style="display: flex; gap: 10px; align-items: center;">
+                                <input type="file" ref="fileInput" @change="handleFileUpload" 
+                                       accept=".pdf,.jpg,.jpeg,.png,.doc,.docx" style="display: none;">
+                                <button type="button" class="btn btn-secondary btn-sm" @click="$refs.fileInput.click()">
+                                    <i class="ri-upload-line"></i> 上传附件
+                                </button>
+                                <span v-if="uploading" style="font-size: 13px; color: #666;">
+                                    <i class="ri-loader-4-line"></i> 上传中...
+                                </span>
+                                <template v-if="form.attachment">
+                                    <span style="font-size: 13px; color: #4caf50;">
+                                        <i class="ri-check-line"></i> 已上传
+                                    </span>
+                                    <button type="button" class="btn btn-sm btn-danger" @click="removeAttachment">
+                                        <i class="ri-delete-bin-line"></i> 移除
+                                    </button>
+                                </template>
+                                <span v-else-if="!uploading" style="font-size: 13px; color: #999;">
+                                    支持 PDF、图片、Word 文档
+                                </span>
+                            </div>
+                        </div>
                     </div>
                     <div class="modal-footer">
                         <button class="btn btn-secondary" @click="showModal = false">取消</button>
@@ -630,9 +732,52 @@ const Contracts = {
         const showModal = ref(false);
         const editing = ref(null);
         const form = ref({});
+        const uploading = ref(false);
+        const fileInput = ref(null);
         
         const formatMoney = (val) => Number(val || 0).toLocaleString('zh-CN');
         const statusText = (s) => ({ active: '进行中', ended: '已结束', renewed: '已续签' }[s] || s);
+        
+        const getAttachmentUrl = (filename) => {
+            return `${API_BASE}/uploads/${filename}`;
+        };
+        
+        const handleFileUpload = async (event) => {
+            const file = event.target.files[0];
+            if (!file) return;
+            
+            uploading.value = true;
+            
+            try {
+                const formData = new FormData();
+                formData.append('file', file);
+                
+                const response = await fetch(`${API_BASE}/uploads/`, {
+                    method: 'POST',
+                    body: formData
+                });
+                
+                const result = await response.json();
+                
+                if (response.ok) {
+                    form.value.attachment = result.filename;
+                    showToast('附件上传成功');
+                } else {
+                    showToast(result.error || '上传失败', 'error');
+                }
+            } catch (e) {
+                showToast('上传失败', 'error');
+            } finally {
+                uploading.value = false;
+                if (fileInput.value) {
+                    fileInput.value.value = '';
+                }
+            }
+        };
+        
+        const removeAttachment = () => {
+            form.value.attachment = '';
+        };
         
         const loadData = async () => {
             contracts.value = await api('/contracts/') || [];
@@ -645,7 +790,7 @@ const Contracts = {
             form.value = item ? { ...item } : {
                 contract_no: '', property_id: '', tenant_id: '', start_date: '',
                 end_date: '', monthly_rent: '', deposit: '', payment_method: '',
-                payment_day: 5, status: 'active'
+                payment_day: 5, status: 'active', attachment: ''
             };
             showModal.value = true;
         };
@@ -685,8 +830,9 @@ const Contracts = {
         
         onMounted(loadData);
         
-        return { contracts, properties, tenants, showModal, editing, form, 
-                 openModal, save, deleteItem, formatMoney, statusText };
+        return { contracts, properties, tenants, showModal, editing, form, uploading,
+                 fileInput, openModal, save, deleteItem, formatMoney, statusText,
+                 handleFileUpload, removeAttachment, getAttachmentUrl };
     }
 };
 
@@ -696,15 +842,19 @@ const Rents = {
             <div class="card">
                 <div class="card-header">
                     <h3>租金管理</h3>
-                    <div style="display: flex; gap: 10px;">
+                    <div style="display: flex; gap: 10px; align-items: center;">
                         <select v-model="filterContract" style="padding: 8px 12px; border-radius: 8px; border: 1px solid #ddd;">
                             <option value="">全部合同</option>
                             <option v-for="c in contracts" :key="c.id" :value="c.id">
                                 {{ c.contract_no }} - {{ c.property_name }}
                             </option>
                         </select>
-                        <button class="btn btn-success" @click="generateYear">
-                            <i class="ri-calendar-event-line"></i> 生成年账单
+                        <select v-model="filterYear" style="padding: 8px 12px; border-radius: 8px; border: 1px solid #ddd;">
+                            <option value="">全部年份</option>
+                            <option v-for="y in availableYears" :key="y" :value="y">{{ y }}年</option>
+                        </select>
+                        <button class="btn btn-success" @click="openGenerateModal">
+                            <i class="ri-calendar-event-line"></i> 生成/查看年账单
                         </button>
                         <button class="btn btn-primary" @click="openModal()">
                             <i class="ri-add-line"></i> 登记收款
@@ -872,6 +1022,110 @@ const Rents = {
                     </div>
                 </div>
             </div>
+            
+            <div class="modal-overlay" v-if="showBillModal" @click.self="showBillModal = false">
+                <div class="modal" style="max-width: 800px;">
+                    <div class="modal-header">
+                        <h3>年度账单管理</h3>
+                        <button class="close-btn" @click="showBillModal = false">
+                            <i class="ri-close-line"></i>
+                        </button>
+                    </div>
+                    <div class="modal-body">
+                        <div class="form-row">
+                            <div class="form-group">
+                                <label>选择合同 *</label>
+                                <select v-model="billForm.contract_id">
+                                    <option value="">请选择合同</option>
+                                    <option v-for="c in contracts" :key="c.id" :value="c.id">
+                                        {{ c.contract_no }} - {{ c.property_name }} ({{ c.tenant_name }})
+                                    </option>
+                                </select>
+                            </div>
+                            <div class="form-group">
+                                <label>选择年份 *</label>
+                                <select v-model="billForm.year">
+                                    <option value="">请选择年份</option>
+                                    <option v-for="y in yearOptions" :key="y" :value="y">{{ y }}年</option>
+                                </select>
+                            </div>
+                        </div>
+                        
+                        <div style="display: flex; gap: 10px; margin-bottom: 20px; flex-wrap: wrap;">
+                            <button class="btn btn-success" @click="generateAnnualBill" :disabled="generating">
+                                <i class="ri-calendar-event-line"></i> 
+                                {{ generating ? '生成中...' : '生成年度账单' }}
+                            </button>
+                            <button class="btn btn-primary" @click="viewAnnualBill" :disabled="!billForm.contract_id || !billForm.year">
+                                <i class="ri-eye-line"></i> 查看账单
+                            </button>
+                            <button class="btn btn-success" @click="exportAnnualBill" :disabled="!billForm.contract_id || !billForm.year">
+                                <i class="ri-download-line"></i> 导出Excel
+                            </button>
+                        </div>
+                        
+                        <div v-if="annualBillData" class="annual-bill-detail">
+                            <div style="background: #f8f9fa; padding: 16px; border-radius: 8px; margin-bottom: 16px;">
+                                <h4 style="margin-bottom: 12px;">
+                                    <i class="ri-file-list-line"></i> 
+                                    {{ annualBillData.contract.property_name }} - {{ annualBillData.contract.tenant_name }} 
+                                    {{ annualBillData.year }}年度账单
+                                </h4>
+                                <div style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px;">
+                                    <div>
+                                        <p style="font-size: 12px; color: #666;">合同编号</p>
+                                        <p style="font-weight: 600;">{{ annualBillData.contract.contract_no }}</p>
+                                    </div>
+                                    <div>
+                                        <p style="font-size: 12px; color: #666;">应收总额</p>
+                                        <p style="font-weight: 600; color: #ff9800;">¥{{ formatMoney(annualBillData.summary.total_due) }}</p>
+                                    </div>
+                                    <div>
+                                        <p style="font-size: 12px; color: #666;">实收总额</p>
+                                        <p style="font-weight: 600; color: #4caf50;">¥{{ formatMoney(annualBillData.summary.total_paid) }}</p>
+                                    </div>
+                                    <div>
+                                        <p style="font-size: 12px; color: #666;">欠缴金额</p>
+                                        <p style="font-weight: 600; color: #ff5757;">¥{{ formatMoney(annualBillData.summary.total_owed) }}</p>
+                                    </div>
+                                </div>
+                            </div>
+                            
+                            <table style="font-size: 13px;">
+                                <thead>
+                                    <tr>
+                                        <th>月份</th>
+                                        <th>应收</th>
+                                        <th>实收</th>
+                                        <th>差额</th>
+                                        <th>收款日期</th>
+                                        <th>付款方式</th>
+                                        <th>状态</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <tr v-for="rent in annualBillData.rents" :key="rent.id" 
+                                        :style="{ background: (rent.amount_due - rent.amount_paid) > 0 ? '#fff3f3' : '' }">
+                                        <td>{{ rent.month }}</td>
+                                        <td>¥{{ formatMoney(rent.amount_due) }}</td>
+                                        <td>¥{{ formatMoney(rent.amount_paid) }}</td>
+                                        <td :style="{ color: (rent.amount_due - rent.amount_paid) > 0 ? '#ff5757' : '#4caf50' }">
+                                            ¥{{ formatMoney(rent.amount_due - rent.amount_paid) }}
+                                        </td>
+                                        <td>{{ rent.payment_date || '-' }}</td>
+                                        <td>{{ rent.payment_method || '-' }}</td>
+                                        <td>
+                                            <span class="status-tag" :class="rent.is_overdue || (rent.amount_due > rent.amount_paid) ? 'overdue' : 'paid'">
+                                                {{ rent.amount_due > rent.amount_paid ? (rent.is_overdue ? '已逾期' : '待缴') : '已缴' }}
+                                            </span>
+                                        </td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
         </div>
     `,
     setup() {
@@ -879,16 +1133,49 @@ const Rents = {
         const contracts = ref([]);
         const showModal = ref(false);
         const showPayModal = ref(false);
+        const showBillModal = ref(false);
         const editing = ref(null);
         const form = ref({});
         const payForm = ref({});
         const filterContract = ref('');
+        const filterYear = ref('');
+        const generating = ref(false);
+        const annualBillData = ref(null);
+        const billForm = ref({
+            contract_id: '',
+            year: new Date().getFullYear()
+        });
+        
+        const currentYear = new Date().getFullYear();
+        const yearOptions = computed(() => {
+            const years = [];
+            for (let y = currentYear + 1; y >= currentYear - 5; y--) {
+                years.push(y);
+            }
+            return years;
+        });
+        
+        const availableYears = computed(() => {
+            const years = new Set();
+            rents.value.forEach(r => {
+                if (r.month) {
+                    years.add(r.month.substring(0, 4));
+                }
+            });
+            return Array.from(years).sort().reverse();
+        });
         
         const formatMoney = (val) => Number(val || 0).toLocaleString('zh-CN');
         
         const filteredRents = computed(() => {
-            if (!filterContract.value) return rents.value;
-            return rents.value.filter(r => r.contract_id == filterContract.value);
+            let result = rents.value;
+            if (filterContract.value) {
+                result = result.filter(r => r.contract_id == filterContract.value);
+            }
+            if (filterYear.value) {
+                result = result.filter(r => r.month && r.month.startsWith(filterYear.value));
+            }
+            return result;
         });
         
         const loadData = async () => {
@@ -915,6 +1202,15 @@ const Rents = {
                 notes: ''
             };
             showPayModal.value = true;
+        };
+        
+        const openGenerateModal = () => {
+            billForm.value = {
+                contract_id: filterContract.value || (contracts.value.length > 0 ? contracts.value[0].id : ''),
+                year: filterYear.value || currentYear
+            };
+            annualBillData.value = null;
+            showBillModal.value = true;
         };
         
         const confirmPay = async () => {
@@ -953,22 +1249,49 @@ const Rents = {
             loadData();
         };
         
-        const generateYear = async () => {
-            if (!contracts.value.length) {
-                showToast('请先创建合同', 'error');
+        const generateAnnualBill = async () => {
+            if (!billForm.value.contract_id || !billForm.value.year) {
+                showToast('请选择合同和年份', 'error');
                 return;
             }
-            const contractId = prompt('请输入合同ID:', contracts.value[0].id);
-            const year = prompt('请输入年份:', new Date().getFullYear());
             
-            if (contractId && year) {
+            generating.value = true;
+            try {
                 await api('/rents/generate-year', {
                     method: 'POST',
-                    body: JSON.stringify({ contract_id: Number(contractId), year: Number(year) })
+                    body: JSON.stringify({ 
+                        contract_id: Number(billForm.value.contract_id), 
+                        year: Number(billForm.value.year) 
+                    })
                 });
-                showToast('生成成功');
+                showToast('年度账单生成成功');
                 loadData();
+                await viewAnnualBill();
+            } catch (e) {
+                showToast('生成失败', 'error');
+            } finally {
+                generating.value = false;
             }
+        };
+        
+        const viewAnnualBill = async () => {
+            if (!billForm.value.contract_id || !billForm.value.year) {
+                showToast('请选择合同和年份', 'error');
+                return;
+            }
+            
+            const data = await api(`/bills/annual/${billForm.value.contract_id}/${billForm.value.year}`);
+            if (data) {
+                annualBillData.value = data;
+            }
+        };
+        
+        const exportAnnualBill = () => {
+            if (!billForm.value.contract_id || !billForm.value.year) {
+                showToast('请选择合同和年份', 'error');
+                return;
+            }
+            window.open(`${API_BASE}/bills/annual/export/${billForm.value.contract_id}/${billForm.value.year}`, '_blank');
         };
         
         const deleteItem = async (id) => {
@@ -981,9 +1304,12 @@ const Rents = {
         
         onMounted(loadData);
         
-        return { rents, contracts, showModal, showPayModal, editing, form, payForm,
-                 filterContract, filteredRents, openModal, openPayModal, confirmPay,
-                 save, generateYear, deleteItem, formatMoney };
+        return { rents, contracts, showModal, showPayModal, showBillModal, 
+                 editing, form, payForm, filterContract, filterYear, generating,
+                 annualBillData, billForm, yearOptions, availableYears,
+                 filteredRents, openModal, openPayModal, openGenerateModal, confirmPay,
+                 save, generateAnnualBill, viewAnnualBill, exportAnnualBill, 
+                 deleteItem, formatMoney };
     }
 };
 
@@ -1403,11 +1729,15 @@ const Statistics = {
             <div class="charts-grid">
                 <div class="chart-container">
                     <h3>月度收入趋势</h3>
-                    <canvas ref="incomeChart"></canvas>
+                    <div class="chart-wrapper">
+                        <canvas ref="incomeChart"></canvas>
+                    </div>
                 </div>
                 <div class="chart-container">
                     <h3>支出类型占比</h3>
-                    <canvas ref="expenseChart"></canvas>
+                    <div class="chart-wrapper">
+                        <canvas ref="expenseChart"></canvas>
+                    </div>
                 </div>
             </div>
             
@@ -1471,6 +1801,8 @@ const Statistics = {
         const propertyIncome = ref([]);
         const incomeChart = ref(null);
         const expenseChart = ref(null);
+        let incomeChartInstance = null;
+        let expenseChartInstance = null;
         
         const formatMoney = (val) => Number(val || 0).toLocaleString('zh-CN');
         
@@ -1478,6 +1810,17 @@ const Statistics = {
             if (!propertyIncome.value.length) return 1;
             return Math.max(...propertyIncome.value.map(p => p.total_income));
         });
+        
+        const destroyCharts = () => {
+            if (incomeChartInstance) {
+                incomeChartInstance.destroy();
+                incomeChartInstance = null;
+            }
+            if (expenseChartInstance) {
+                expenseChartInstance.destroy();
+                expenseChartInstance = null;
+            }
+        };
         
         const loadData = async () => {
             overview.value = await api('/statistics/overview') || {};
@@ -1488,8 +1831,10 @@ const Statistics = {
             const expenseData = await api('/statistics/expense-types') || [];
             
             setTimeout(() => {
+                destroyCharts();
+                
                 if (incomeChart.value) {
-                    new Chart(incomeChart.value, {
+                    incomeChartInstance = new Chart(incomeChart.value, {
                         type: 'bar',
                         data: {
                             labels: monthlyData.map(d => d.month.slice(5) + '月'),
@@ -1500,22 +1845,32 @@ const Statistics = {
                                 borderRadius: 6
                             }]
                         },
-                        options: { responsive: true, maintainAspectRatio: false }
+                        options: {
+                            responsive: true,
+                            maintainAspectRatio: false,
+                            plugins: { legend: { display: true, position: 'top' } },
+                            scales: { y: { beginAtZero: true } }
+                        }
                     });
                 }
                 
                 if (expenseChart.value) {
                     const colors = ['#4fc3f7', '#ff9800', '#4caf50', '#ff5757', '#9c27b0', '#00bcd4'];
-                    new Chart(expenseChart.value, {
+                    const data = expenseData.length > 0 ? expenseData : [{ expense_type: '暂无数据', total: 1 }];
+                    expenseChartInstance = new Chart(expenseChart.value, {
                         type: 'pie',
                         data: {
-                            labels: expenseData.map(d => d.expense_type || '其他'),
+                            labels: data.map(d => d.expense_type || '其他'),
                             datasets: [{
-                                data: expenseData.map(d => d.total),
-                                backgroundColor: colors.slice(0, expenseData.length || 1)
+                                data: data.map(d => d.total),
+                                backgroundColor: colors.slice(0, data.length)
                             }]
                         },
-                        options: { responsive: true, maintainAspectRatio: false }
+                        options: {
+                            responsive: true,
+                            maintainAspectRatio: false,
+                            plugins: { legend: { position: 'bottom' } }
+                        }
                     });
                 }
             }, 100);

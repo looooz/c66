@@ -24,7 +24,9 @@ def create_app():
         repairs_bp,
         statistics_bp,
         reminders_bp,
-        exports_bp
+        exports_bp,
+        uploads_bp,
+        bills_bp
     )
     
     app.register_blueprint(properties_bp, url_prefix='/api/properties')
@@ -36,6 +38,8 @@ def create_app():
     app.register_blueprint(statistics_bp, url_prefix='/api/statistics')
     app.register_blueprint(reminders_bp, url_prefix='/api/reminders')
     app.register_blueprint(exports_bp, url_prefix='/api/exports')
+    app.register_blueprint(uploads_bp, url_prefix='/api/uploads')
+    app.register_blueprint(bills_bp, url_prefix='/api/bills')
     
     from serve_frontend import register_frontend_routes
     register_frontend_routes(app)
