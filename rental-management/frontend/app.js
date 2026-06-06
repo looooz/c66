@@ -620,12 +620,12 @@ const Contracts = {
                             <td>{{ item.end_date }}</td>
                             <td>¥{{ formatMoney(item.monthly_rent) }}</td>
                             <td>
-                                <template v-if="item.attachment">
-                                    <a :href="getAttachmentUrl(item.attachment)" target="_blank" 
-                                       class="btn btn-sm btn-secondary" style="padding: 4px 8px;">
-                                        <i class="ri-attachment-line"></i> 查看
-                                    </a>
-                                </template>
+                                <button v-if="item.attachments && item.attachments.length > 0" 
+                                        class="btn btn-sm btn-secondary" style="padding: 4px 10px;"
+                                        @click="viewContractAttachments(item)">
+                                    <i class="ri-attachment-line"></i> 
+                                    {{ item.attachments.length }}个
+                                </button>
                                 <span v-else style="color: #999; font-size: 12px;">无</span>
                             </td>
                             <td>
@@ -733,45 +733,40 @@ const Contracts = {
                             </div>
                         </div>
                         <div class="form-group">
-                            <label>合同附件</label>
+                            <label>合同附件 (支持多个)</label>
                             <div class="attachment-upload-area">
-                                <input type="file" ref="fileInput" @change="handleFileUpload" 
+                                <input type="file" ref="fileInput" @change="handleFileUpload" multiple
                                        accept=".pdf,.jpg,.jpeg,.png,.doc,.docx" style="display: none;">
                                 
-                                <template v-if="uploading">
-                                    <div class="attachment-uploading">
-                                        <i class="ri-loader-4-line"></i> 上传中...
-                                    </div>
-                                </template>
-                                
-                                <template v-else-if="form.attachment">
-                                    <div class="attachment-item">
-                                        <div class="attachment-icon" :class="getFileTypeClass(form.attachment)">
-                                            <i :class="getFileIcon(form.attachment)"></i>
+                                <div class="attachments-list">
+                                    <div class="attachment-item" v-for="(att, index) in attachments" :key="index">
+                                        <div class="attachment-icon" :class="getFileTypeClass(att.filename)">
+                                            <i :class="getFileIcon(att.filename)"></i>
                                         </div>
                                         <div class="attachment-info">
-                                            <p class="attachment-name">{{ getFileName(form.attachment) }}</p>
-                                            <p class="attachment-type">{{ getFileType(form.attachment) }}</p>
+                                            <p class="attachment-name">{{ getFileName(att.original_name || att.filename) }}</p>
+                                            <p class="attachment-type">{{ getFileType(att.filename) }}</p>
                                         </div>
                                         <div class="attachment-actions">
                                             <button type="button" class="btn btn-sm btn-primary" 
-                                                    @click="previewAttachment" :disabled="!isPreviewable(form.attachment)">
-                                                <i class="ri-eye-line"></i> 预览
+                                                    @click="previewAttachment(att)" :disabled="!isPreviewable(att.filename)">
+                                                <i class="ri-eye-line"></i>
                                             </button>
-                                            <button type="button" class="btn btn-sm btn-danger" @click="removeAttachment">
+                                            <button type="button" class="btn btn-sm btn-danger" @click="removeAttachment(index)">
                                                 <i class="ri-delete-bin-line"></i>
                                             </button>
                                         </div>
                                     </div>
-                                </template>
+                                </div>
                                 
-                                <template v-else>
-                                    <div class="attachment-placeholder" @click="$refs.fileInput.click()">
-                                        <i class="ri-upload-cloud-line"></i>
-                                        <p>点击上传附件</p>
-                                        <span>支持 PDF、图片、Word 文档</span>
-                                    </div>
-                                </template>
+                                <div class="attachment-add-more" @click="$refs.fileInput.click()">
+                                    <i class="ri-add-circle-line"></i>
+                                    <span>添加附件</span>
+                                </div>
+                                
+                                <div v-if="uploading" class="attachment-uploading-inline">
+                                    <i class="ri-loader-4-line"></i> 上传中...
+                                </div>
                             </div>
                         </div>
                     </div>
@@ -803,6 +798,43 @@ const Contracts = {
                     </div>
                 </div>
             </div>
+            
+            <div class="modal-overlay" v-if="showAttachmentsList" @click.self="showAttachmentsList = false">
+                <div class="modal">
+                    <div class="modal-header">
+                        <h3>合同附件 - {{ currentContract?.contract_no }}</h3>
+                        <button class="close-btn" @click="showAttachmentsList = false">
+                            <i class="ri-close-line"></i>
+                        </button>
+                    </div>
+                    <div class="modal-body">
+                        <div class="attachments-list-view">
+                            <div class="attachment-item" v-for="att in currentContractAttachments" :key="att.id">
+                                <div class="attachment-icon" :class="getFileTypeClass(att.filename)">
+                                    <i :class="getFileIcon(att.filename)"></i>
+                                </div>
+                                <div class="attachment-info">
+                                    <p class="attachment-name">{{ att.original_name || att.filename }}</p>
+                                    <p class="attachment-type">{{ att.file_type || getFileType(att.filename) }}</p>
+                                </div>
+                                <div class="attachment-actions">
+                                    <button class="btn btn-sm btn-primary" 
+                                            @click="previewAttachment(att)" :disabled="!isPreviewable(att.filename)">
+                                        <i class="ri-eye-line"></i> 预览
+                                    </button>
+                                    <a :href="getAttachmentUrl(att.filename)" target="_blank" class="btn btn-sm btn-success">
+                                        <i class="ri-download-line"></i> 下载
+                                    </a>
+                                </div>
+                            </div>
+                            <div class="empty-state" v-if="!currentContractAttachments || currentContractAttachments.length === 0">
+                                <i class="ri-attachment-line"></i>
+                                <p>暂无附件</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
         </div>
     `,
     setup() {
@@ -811,10 +843,15 @@ const Contracts = {
         const tenants = ref([]);
         const showModal = ref(false);
         const showPreview = ref(false);
+        const showAttachmentsList = ref(false);
         const previewUrl = ref('');
         const previewFileName = ref('');
+        const currentContract = ref(null);
+        const currentContractAttachments = ref([]);
+        const currentPreviewFile = ref(null);
         const editing = ref(null);
         const form = ref({});
+        const attachments = ref([]);
         const uploading = ref(false);
         const fileInput = ref(null);
         
@@ -823,43 +860,6 @@ const Contracts = {
         
         const getAttachmentUrl = (filename) => {
             return `${API_BASE}/uploads/${filename}`;
-        };
-        
-        const handleFileUpload = async (event) => {
-            const file = event.target.files[0];
-            if (!file) return;
-            
-            uploading.value = true;
-            
-            try {
-                const formData = new FormData();
-                formData.append('file', file);
-                
-                const response = await fetch(`${API_BASE}/uploads/`, {
-                    method: 'POST',
-                    body: formData
-                });
-                
-                const result = await response.json();
-                
-                if (response.ok) {
-                    form.value.attachment = result.filename;
-                    showToast('附件上传成功');
-                } else {
-                    showToast(result.error || '上传失败', 'error');
-                }
-            } catch (e) {
-                showToast('上传失败', 'error');
-            } finally {
-                uploading.value = false;
-                if (fileInput.value) {
-                    fileInput.value.value = '';
-                }
-            }
-        };
-        
-        const removeAttachment = () => {
-            form.value.attachment = '';
         };
         
         const getFileExt = (filename) => {
@@ -906,40 +906,135 @@ const Contracts = {
         };
         
         const isImagePreview = computed(() => {
-            const ext = getFileExt(form.value.attachment);
+            if (!currentPreviewFile.value) return false;
+            const ext = getFileExt(currentPreviewFile.value.filename);
             return ['jpg', 'jpeg', 'png', 'gif'].includes(ext);
         });
         
         const isPdfPreview = computed(() => {
-            const ext = getFileExt(form.value.attachment);
+            if (!currentPreviewFile.value) return false;
+            const ext = getFileExt(currentPreviewFile.value.filename);
             return ext === 'pdf';
         });
         
-        const previewAttachment = () => {
-            if (!form.value.attachment) return;
-            previewUrl.value = getAttachmentUrl(form.value.attachment);
-            previewFileName.value = getFileName(form.value.attachment);
+        const handleFileUpload = async (event) => {
+            const files = event.target.files;
+            if (!files || files.length === 0) return;
+            
+            uploading.value = true;
+            
+            try {
+                for (const file of files) {
+                    const formData = new FormData();
+                    formData.append('file', file);
+                    
+                    const response = await fetch(`${API_BASE}/uploads/`, {
+                        method: 'POST',
+                        body: formData
+                    });
+                    
+                    const result = await response.json();
+                    
+                    if (response.ok) {
+                        attachments.value.push({
+                            id: result.id || Date.now(),
+                            filename: result.filename,
+                            original_name: result.original_name || file.name,
+                            file_type: getFileType(result.filename),
+                            is_new: true
+                        });
+                    }
+                }
+                showToast(`成功上传 ${files.length} 个附件`);
+            } catch (e) {
+                showToast('上传失败', 'error');
+            } finally {
+                uploading.value = false;
+                if (fileInput.value) {
+                    fileInput.value.value = '';
+                }
+            }
+        };
+        
+        const removeAttachment = (index) => {
+            attachments.value.splice(index, 1);
+        };
+        
+        const previewAttachment = (att) => {
+            if (!att || !att.filename) return;
+            currentPreviewFile.value = att;
+            previewUrl.value = getAttachmentUrl(att.filename);
+            previewFileName.value = getFileName(att.original_name || att.filename);
             showPreview.value = true;
         };
         
         const downloadAttachment = () => {
-            if (!form.value.attachment) return;
-            window.open(getAttachmentUrl(form.value.attachment), '_blank');
+            if (!currentPreviewFile.value) return;
+            window.open(getAttachmentUrl(currentPreviewFile.value.filename), '_blank');
+        };
+        
+        const viewContractAttachments = async (contract) => {
+            currentContract.value = contract;
+            currentContractAttachments.value = [];
+            
+            const data = await api(`/contract-attachments/contract/${contract.id}`);
+            if (data) {
+                currentContractAttachments.value = data;
+            }
+            
+            showAttachmentsList.value = true;
+        };
+        
+        const saveAttachments = async (contractId) => {
+            for (const att of attachments.value) {
+                if (att.is_new) {
+                    const formData = new FormData();
+                    formData.append('contract_id', contractId);
+                    formData.append('filename', att.filename);
+                    formData.append('original_name', att.original_name || att.filename);
+                    formData.append('file_type', att.file_type || '');
+                    
+                    await fetch(`${API_BASE}/contract-attachments/contract/${contractId}/upload-direct`, {
+                        method: 'POST',
+                        body: formData
+                    }).catch(e => console.error(e));
+                }
+            }
+        };
+        
+        const loadContractAttachments = async (contractId) => {
+            const data = await api(`/contract-attachments/contract/${contractId}`);
+            if (data) {
+                attachments.value = data.map(att => ({ ...att, is_new: false }));
+            }
         };
         
         const loadData = async () => {
             contracts.value = await api('/contracts/') || [];
+            
+            for (const contract of contracts.value) {
+                const atts = await api(`/contract-attachments/contract/${contract.id}`);
+                contract.attachments = atts || [];
+            }
+            
             properties.value = await api('/properties/') || [];
             tenants.value = await api('/tenants/') || [];
         };
         
-        const openModal = (item = null) => {
+        const openModal = async (item = null) => {
             editing.value = item;
+            attachments.value = [];
+            
             form.value = item ? { ...item } : {
                 contract_no: '', property_id: '', tenant_id: '', start_date: '',
                 end_date: '', monthly_rent: '', deposit: '', payment_method: '',
-                payment_day: 5, status: 'active', attachment: ''
+                payment_day: 5, status: 'active'
             };
+            
+            if (item && item.id) {
+                await loadContractAttachments(item.id);
+            }
+            
             showModal.value = true;
         };
         
@@ -950,6 +1045,8 @@ const Contracts = {
                 return;
             }
             
+            let contractId = editing.value?.id;
+            
             if (editing.value) {
                 await api(`/contracts/${editing.value.id}`, {
                     method: 'PUT',
@@ -957,11 +1054,16 @@ const Contracts = {
                 });
                 showToast('更新成功');
             } else {
-                await api('/contracts/', {
+                const result = await api('/contracts/', {
                     method: 'POST',
                     body: JSON.stringify(form.value)
                 });
+                contractId = result?.id;
                 showToast('创建成功');
+            }
+            
+            if (contractId && attachments.value.length > 0) {
+                await saveAttachments(contractId);
             }
             
             showModal.value = false;
@@ -978,13 +1080,14 @@ const Contracts = {
         
         onMounted(loadData);
         
-        return { contracts, properties, tenants, showModal, showPreview, 
-                 previewUrl, previewFileName, editing, form, uploading,
+        return { contracts, properties, tenants, showModal, showPreview, showAttachmentsList,
+                 previewUrl, previewFileName, currentContract, currentContractAttachments,
+                 currentPreviewFile, editing, form, attachments, uploading,
                  fileInput, openModal, save, deleteItem, formatMoney, statusText,
                  handleFileUpload, removeAttachment, getAttachmentUrl,
                  getFileExt, getFileType, getFileTypeClass, getFileIcon,
                  getFileName, isPreviewable, isImagePreview, isPdfPreview,
-                 previewAttachment, downloadAttachment };
+                 previewAttachment, downloadAttachment, viewContractAttachments };
     }
 };
 

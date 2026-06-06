@@ -1004,3 +1004,138 @@ body.dark .filter-bar select {
     border-color: var(--border-color);
     color: var(--text-primary);
 }
+
+body.dark .property-card {
+    background: var(--bg-secondary);
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
+}
+
+body.dark .property-info h4 {
+    color: var(--text-primary);
+}
+
+body.dark .property-info p {
+    color: var(--text-secondary);
+}
+
+body.dark .property-meta {
+    border-top-color: var(--border-color);
+}
+
+body.dark .property-meta span {
+    color: var(--text-secondary);
+}
+
+body.dark select,
+body.dark input[type="text"],
+body.dark input[type="number"],
+body.dark input[type="date"],
+body.dark input[type="month"] {
+    background: var(--bg-card);
+    border-color: var(--border-color);
+    color: var(--text-primary);
+}
+
+body.dark select:focus,
+body.dark input:focus {
+    border-color: #4fc3f7;
+}
+
+body.dark .annual-bill-detail > div:first-child {
+    background: var(--bg-card) !important;
+}
+
+body.dark .annual-bill-detail h4 {
+    color: var(--text-primary);
+}
+
+body.dark .attachment-uploading {
+    background: rgba(79, 195, 247, 0.1);
+    border-color: #4fc3f7;
+}
+
+body.dark .theme-toggle {
+    background: rgba(255, 255, 255, 0.08);
+    border-color: rgba(255, 255, 255, 0.15);
+}
+
+body.dark .theme-toggle:hover {
+    background: rgba(255, 255, 255, 0.12);
+}
+
+.attachments-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin-bottom: 12px;
+}
+
+.attachment-add-more {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    padding: 12px;
+    border: 2px dashed #e0e0e0;
+    border-radius: 10px;
+    cursor: pointer;
+    color: #666;
+    font-size: 14px;
+    transition: all 0.3s;
+    background: #fafafa;
+}
+
+.attachment-add-more:hover {
+    border-color: #4fc3f7;
+    color: #4fc3f7;
+    background: rgba(79, 195, 247, 0.05);
+}
+
+.attachment-add-more i {
+    font-size: 20px;
+}
+
+.attachment-uploading-inline {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    padding: 12px;
+    color: #4fc3f7;
+    font-size: 14px;
+    font-weight: 500;
+}
+
+.attachment-uploading-inline i {
+    font-size: 18px;
+    animation: spin 1s linear infinite;
+}
+
+@keyframes spin {
+    from { transform: rotate(0deg); }
+    to { transform: rotate(360deg); }
+}
+
+.attachments-list-view .attachment-item {
+    margin-bottom: 10px;
+}
+
+.attachments-list-view .attachment-item:last-child {
+    margin-bottom: 0;
+}
+
+body.dark .attachments-list .attachment-item {
+    background: var(--bg-card);
+    border-color: var(--border-color);
+}
+
+body.dark .attachment-add-more {
+    background: var(--bg-card);
+    border-color: var(--border-color);
+    color: var(--text-secondary);
+}
+
+body.dark .attachment-add-more:hover {
+    border-color: #4fc3f7;
+    color: #4fc3f7;
+}
