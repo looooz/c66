@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>房屋租赁管理系统</title>
+    <script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
+    <script src="https://unpkg.com/vue-router@4/dist/vue-router.global.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link href="https://cdn.jsdelivr.net/npm/remixicon@3.5.0/fonts/remixicon.css" rel="stylesheet">
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+    <div id="app">
+        <div class="app-container">
+            <aside class="sidebar">
+                <div class="logo">
+                    <i class="ri-building-line"></i>
+                    <h1>租赁管理</h1>
+                </div>
+                <nav>
+                    <router-link to="/" class="nav-item">
+                        <i class="ri-dashboard-line"></i>
+                        <span>概览</span>
+                    </router-link>
+                    <router-link to="/properties" class="nav-item">
+                        <i class="ri-home-line"></i>
+                        <span>房产管理</span>
+                    </router-link>
+                    <router-link to="/tenants" class="nav-item">
+                        <i class="ri-user-line"></i>
+                        <span>租客管理</span>
+                    </router-link>
+                    <router-link to="/contracts" class="nav-item">
+                        <i class="ri-file-text-line"></i>
+                        <span>合同管理</span>
+                    </router-link>
+                    <router-link to="/rents" class="nav-item">
+                        <i class="ri-money-cny-circle-line"></i>
+                        <span>租金管理</span>
+                    </router-link>
+                    <router-link to="/expenses" class="nav-item">
+                        <i class="ri-bill-line"></i>
+                        <span>费用管理</span>
+                    </router-link>
+                    <router-link to="/repairs" class="nav-item">
+                        <i class="ri-tools-line"></i>
+                        <span>维修记录</span>
+                    </router-link>
+                    <router-link to="/statistics" class="nav-item">
+                        <i class="ri-bar-chart-line"></i>
+                        <span>收支统计</span>
+                    </router-link>
+                </nav>
+                <div class="reminders-badge" v-if="reminderCount > 0" @click="showReminders = true">
+                    <i class="ri-notification-line"></i>
+                    <span class="badge">{{ reminderCount }}</span>
+                </div>
+            </aside>
+            <main class="main-content">
+                <header class="top-bar">
+                    <h2>{{ currentPageTitle }}</h2>
+                    <div class="user-info">
+                        <i class="ri-user-settings-line"></i>
+                        <span>管理员</span>
+                    </div>
+                </header>
+                <router-view></router-view>
+            </main>
+        </div>
+        
+        <div class="modal-overlay" v-if="showReminders" @click.self="showReminders = false">
+            <div class="modal reminder-modal">
+                <div class="modal-header">
+                    <h3>提醒事项</h3>
+                    <button class="close-btn" @click="showReminders = false">
+                        <i class="ri-close-line"></i>
+                    </button>
+                </div>
+                <div class="modal-body">
+                    <div class="reminder-section" v-if="reminders.contracts && reminders.contracts.length > 0">
+                        <h4><i class="ri-file-warning-line"></i> 合同即将到期</h4>
+                        <div class="reminder-item" v-for="item in reminders.contracts" :key="item.contract.id">
+                            <div class="reminder-content">
+                                <p class="reminder-title">{{ item.contract.property_name }}</p>
+                                <p class="reminder-desc">{{ item.contract.tenant_name }} - {{ item.contract.contract_no }}</p>
+                            </div>
+                            <span class="reminder-tag" :class="item.level">
+                                还剩 {{ item.days_remaining }} 天
+                            </span>
+                        </div>
+                    </div>
+                    <div class="reminder-section" v-if="reminders.rents && reminders.rents.length > 0">
+                        <h4><i class="ri-alarm-warning-line"></i> 租金逾期</h4>
+                        <div class="reminder-item" v-for="item in reminders.rents" :key="item.rent.id">
+                            <div class="reminder-content">
+                                <p class="reminder-title">{{ item.rent.property_name }}</p>
+                                <p class="reminder-desc">{{ item.rent.tenant_name }} - {{ item.rent.month }}</p>
+                            </div>
+                            <span class="reminder-tag" :class="item.level">
+                                逾期 {{ item.days_overdue }} 天
+                            </span>
+                        </div>
+                    </div>
+                    <div class="empty-state" v-if="reminderCount === 0">
+                        <i class="ri-checkbox-circle-line"></i>
+                        <p>暂无提醒事项</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <script src="app.js"></script>
+</body>
+</html>
