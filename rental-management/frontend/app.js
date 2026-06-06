@@ -114,9 +114,20 @@ const Dashboard = {
         const expenseChart = ref(null);
         let incomeChartInstance = null;
         let expenseChartInstance = null;
+        let monthlyCache = [];
+        let expenseCache = [];
         
         const formatMoney = (val) => {
             return Number(val || 0).toLocaleString('zh-CN');
+        };
+        
+        const isDark = () => document.body.classList.contains('dark');
+        
+        const getChartOptions = () => {
+            const dark = isDark();
+            const textColor = dark ? '#e4e4e7' : '#333';
+            const gridColor = dark ? '#2d3748' : '#e0e0e0';
+            return { textColor, gridColor, dark };
         };
         
         const destroyCharts = () => {
@@ -130,61 +141,90 @@ const Dashboard = {
             }
         };
         
-        const loadData = async () => {
-            overview.value = await api('/statistics/overview') || {};
+        const renderCharts = () => {
+            destroyCharts();
+            const { textColor, gridColor } = getChartOptions();
             
-            const monthlyData = await api('/statistics/monthly-income') || [];
-            const expenseData = await api('/statistics/expense-types') || [];
+            if (incomeChart.value && monthlyCache.length > 0) {
+                incomeChartInstance = new Chart(incomeChart.value, {
+                    type: 'line',
+                    data: {
+                        labels: monthlyCache.map(d => d.month.slice(5)),
+                        datasets: [{
+                            label: '租金收入',
+                            data: monthlyCache.map(d => d.income),
+                            borderColor: '#4fc3f7',
+                            backgroundColor: 'rgba(79, 195, 247, 0.1)',
+                            fill: true,
+                            tension: 0.4
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: {
+                            legend: {
+                                display: true,
+                                position: 'top',
+                                labels: { color: textColor }
+                            }
+                        },
+                        scales: {
+                            x: {
+                                ticks: { color: textColor },
+                                grid: { color: gridColor }
+                            },
+                            y: {
+                                beginAtZero: true,
+                                ticks: { color: textColor },
+                                grid: { color: gridColor }
+                            }
+                        }
+                    }
+                });
+            }
             
-            setTimeout(() => {
-                destroyCharts();
-                
-                if (incomeChart.value) {
-                    incomeChartInstance = new Chart(incomeChart.value, {
-                        type: 'line',
-                        data: {
-                            labels: monthlyData.map(d => d.month.slice(5)),
-                            datasets: [{
-                                label: '租金收入',
-                                data: monthlyData.map(d => d.income),
-                                borderColor: '#4fc3f7',
-                                backgroundColor: 'rgba(79, 195, 247, 0.1)',
-                                fill: true,
-                                tension: 0.4
-                            }]
-                        },
-                        options: {
-                            responsive: true,
-                            maintainAspectRatio: false,
-                            plugins: { legend: { display: true, position: 'top' } },
-                            scales: { y: { beginAtZero: true } }
+            if (expenseChart.value) {
+                const colors = ['#4fc3f7', '#ff9800', '#4caf50', '#ff5757', '#9c27b0', '#00bcd4'];
+                const data = expenseCache.length > 0 ? expenseCache : [{ expense_type: '暂无数据', total: 1 }];
+                expenseChartInstance = new Chart(expenseChart.value, {
+                    type: 'doughnut',
+                    data: {
+                        labels: data.map(d => d.expense_type),
+                        datasets: [{
+                            data: data.map(d => d.total),
+                            backgroundColor: colors.slice(0, data.length)
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: {
+                            legend: {
+                                position: 'bottom',
+                                labels: { color: textColor }
+                            }
                         }
-                    });
-                }
-                
-                if (expenseChart.value) {
-                    const colors = ['#4fc3f7', '#ff9800', '#4caf50', '#ff5757', '#9c27b0', '#00bcd4'];
-                    const data = expenseData.length > 0 ? expenseData : [{ expense_type: '暂无数据', total: 1 }];
-                    expenseChartInstance = new Chart(expenseChart.value, {
-                        type: 'doughnut',
-                        data: {
-                            labels: data.map(d => d.expense_type),
-                            datasets: [{
-                                data: data.map(d => d.total),
-                                backgroundColor: colors.slice(0, data.length)
-                            }]
-                        },
-                        options: {
-                            responsive: true,
-                            maintainAspectRatio: false,
-                            plugins: { legend: { position: 'bottom' } }
-                        }
-                    });
-                }
-            }, 100);
+                    }
+                });
+            }
         };
         
-        onMounted(loadData);
+        const loadData = async () => {
+            overview.value = await api('/statistics/overview') || {};
+            monthlyCache = await api('/statistics/monthly-income') || [];
+            expenseCache = await api('/statistics/expense-types') || [];
+            setTimeout(renderCharts, 100);
+        };
+        
+        const handleThemeChange = () => {
+            setTimeout(renderCharts, 50);
+        };
+        
+        onMounted(() => {
+            loadData();
+            window.addEventListener('theme-changed', handleThemeChange);
+        });
         
         return { overview, incomeChart, expenseChart, formatMoney };
     }
@@ -694,32 +734,72 @@ const Contracts = {
                         </div>
                         <div class="form-group">
                             <label>合同附件</label>
-                            <div style="display: flex; gap: 10px; align-items: center;">
+                            <div class="attachment-upload-area">
                                 <input type="file" ref="fileInput" @change="handleFileUpload" 
                                        accept=".pdf,.jpg,.jpeg,.png,.doc,.docx" style="display: none;">
-                                <button type="button" class="btn btn-secondary btn-sm" @click="$refs.fileInput.click()">
-                                    <i class="ri-upload-line"></i> 上传附件
-                                </button>
-                                <span v-if="uploading" style="font-size: 13px; color: #666;">
-                                    <i class="ri-loader-4-line"></i> 上传中...
-                                </span>
-                                <template v-if="form.attachment">
-                                    <span style="font-size: 13px; color: #4caf50;">
-                                        <i class="ri-check-line"></i> 已上传
-                                    </span>
-                                    <button type="button" class="btn btn-sm btn-danger" @click="removeAttachment">
-                                        <i class="ri-delete-bin-line"></i> 移除
-                                    </button>
+                                
+                                <template v-if="uploading">
+                                    <div class="attachment-uploading">
+                                        <i class="ri-loader-4-line"></i> 上传中...
+                                    </div>
                                 </template>
-                                <span v-else-if="!uploading" style="font-size: 13px; color: #999;">
-                                    支持 PDF、图片、Word 文档
-                                </span>
+                                
+                                <template v-else-if="form.attachment">
+                                    <div class="attachment-item">
+                                        <div class="attachment-icon" :class="getFileTypeClass(form.attachment)">
+                                            <i :class="getFileIcon(form.attachment)"></i>
+                                        </div>
+                                        <div class="attachment-info">
+                                            <p class="attachment-name">{{ getFileName(form.attachment) }}</p>
+                                            <p class="attachment-type">{{ getFileType(form.attachment) }}</p>
+                                        </div>
+                                        <div class="attachment-actions">
+                                            <button type="button" class="btn btn-sm btn-primary" 
+                                                    @click="previewAttachment" :disabled="!isPreviewable(form.attachment)">
+                                                <i class="ri-eye-line"></i> 预览
+                                            </button>
+                                            <button type="button" class="btn btn-sm btn-danger" @click="removeAttachment">
+                                                <i class="ri-delete-bin-line"></i>
+                                            </button>
+                                        </div>
+                                    </div>
+                                </template>
+                                
+                                <template v-else>
+                                    <div class="attachment-placeholder" @click="$refs.fileInput.click()">
+                                        <i class="ri-upload-cloud-line"></i>
+                                        <p>点击上传附件</p>
+                                        <span>支持 PDF、图片、Word 文档</span>
+                                    </div>
+                                </template>
                             </div>
                         </div>
                     </div>
                     <div class="modal-footer">
                         <button class="btn btn-secondary" @click="showModal = false">取消</button>
                         <button class="btn btn-primary" @click="save">保存</button>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="modal-overlay" v-if="showPreview" @click.self="showPreview = false">
+                <div class="modal preview-modal">
+                    <div class="modal-header">
+                        <h3>附件预览 - {{ previewFileName }}</h3>
+                        <button class="close-btn" @click="showPreview = false">
+                            <i class="ri-close-line"></i>
+                        </button>
+                    </div>
+                    <div class="modal-body preview-body">
+                        <img v-if="isImagePreview" :src="previewUrl" class="preview-image" alt="预览">
+                        <iframe v-else-if="isPdfPreview" :src="previewUrl" class="preview-pdf"></iframe>
+                        <div v-else class="preview-unsupported">
+                            <i class="ri-file-unknow-line"></i>
+                            <p>此文件类型不支持在线预览</p>
+                            <button class="btn btn-primary" @click="downloadAttachment">
+                                <i class="ri-download-line"></i> 下载查看
+                            </button>
+                        </div>
                     </div>
                 </div>
             </div>
@@ -730,6 +810,9 @@ const Contracts = {
         const properties = ref([]);
         const tenants = ref([]);
         const showModal = ref(false);
+        const showPreview = ref(false);
+        const previewUrl = ref('');
+        const previewFileName = ref('');
         const editing = ref(null);
         const form = ref({});
         const uploading = ref(false);
@@ -777,6 +860,71 @@ const Contracts = {
         
         const removeAttachment = () => {
             form.value.attachment = '';
+        };
+        
+        const getFileExt = (filename) => {
+            if (!filename) return '';
+            const parts = filename.split('.');
+            return parts.length > 1 ? parts[parts.length - 1].toLowerCase() : '';
+        };
+        
+        const getFileType = (filename) => {
+            const ext = getFileExt(filename);
+            const types = {
+                'pdf': 'PDF文档',
+                'jpg': '图片', 'jpeg': '图片', 'png': '图片', 'gif': '图片',
+                'doc': 'Word文档', 'docx': 'Word文档'
+            };
+            return types[ext] || '未知类型';
+        };
+        
+        const getFileTypeClass = (filename) => {
+            const ext = getFileExt(filename);
+            if (['pdf'].includes(ext)) return 'pdf';
+            if (['jpg', 'jpeg', 'png', 'gif'].includes(ext)) return 'image';
+            if (['doc', 'docx'].includes(ext)) return 'word';
+            return 'other';
+        };
+        
+        const getFileIcon = (filename) => {
+            const ext = getFileExt(filename);
+            if (['pdf'].includes(ext)) return 'ri-file-pdf-line';
+            if (['jpg', 'jpeg', 'png', 'gif'].includes(ext)) return 'ri-file-image-line';
+            if (['doc', 'docx'].includes(ext)) return 'ri-file-word-line';
+            return 'ri-file-line';
+        };
+        
+        const getFileName = (filename) => {
+            if (!filename) return '';
+            const name = filename.replace(/^\d+_/, '');
+            return name.length > 30 ? name.substring(0, 30) + '...' : name;
+        };
+        
+        const isPreviewable = (filename) => {
+            const ext = getFileExt(filename);
+            return ['pdf', 'jpg', 'jpeg', 'png', 'gif'].includes(ext);
+        };
+        
+        const isImagePreview = computed(() => {
+            const ext = getFileExt(form.value.attachment);
+            return ['jpg', 'jpeg', 'png', 'gif'].includes(ext);
+        });
+        
+        const isPdfPreview = computed(() => {
+            const ext = getFileExt(form.value.attachment);
+            return ext === 'pdf';
+        });
+        
+        const previewAttachment = () => {
+            if (!form.value.attachment) return;
+            previewUrl.value = getAttachmentUrl(form.value.attachment);
+            previewFileName.value = getFileName(form.value.attachment);
+            showPreview.value = true;
+        };
+        
+        const downloadAttachment = () => {
+            if (!form.value.attachment) return;
+            window.open(getAttachmentUrl(form.value.attachment), '_blank');
         };
         
         const loadData = async () => {
@@ -830,9 +978,13 @@ const Contracts = {
         
         onMounted(loadData);
         
-        return { contracts, properties, tenants, showModal, editing, form, uploading,
+        return { contracts, properties, tenants, showModal, showPreview, 
+                 previewUrl, previewFileName, editing, form, uploading,
                  fileInput, openModal, save, deleteItem, formatMoney, statusText,
-                 handleFileUpload, removeAttachment, getAttachmentUrl };
+                 handleFileUpload, removeAttachment, getAttachmentUrl,
+                 getFileExt, getFileType, getFileTypeClass, getFileIcon,
+                 getFileName, isPreviewable, isImagePreview, isPdfPreview,
+                 previewAttachment, downloadAttachment };
     }
 };
 
@@ -1803,6 +1955,8 @@ const Statistics = {
         const expenseChart = ref(null);
         let incomeChartInstance = null;
         let expenseChartInstance = null;
+        let monthlyCache = [];
+        let expenseCache = [];
         
         const formatMoney = (val) => Number(val || 0).toLocaleString('zh-CN');
         
@@ -1810,6 +1964,15 @@ const Statistics = {
             if (!propertyIncome.value.length) return 1;
             return Math.max(...propertyIncome.value.map(p => p.total_income));
         });
+        
+        const isDark = () => document.body.classList.contains('dark');
+        
+        const getChartOptions = () => {
+            const dark = isDark();
+            const textColor = dark ? '#e4e4e7' : '#333';
+            const gridColor = dark ? '#2d3748' : '#e0e0e0';
+            return { textColor, gridColor, dark };
+        };
         
         const destroyCharts = () => {
             if (incomeChartInstance) {
@@ -1822,65 +1985,94 @@ const Statistics = {
             }
         };
         
+        const renderCharts = () => {
+            destroyCharts();
+            const { textColor, gridColor } = getChartOptions();
+            
+            if (incomeChart.value && monthlyCache.length > 0) {
+                incomeChartInstance = new Chart(incomeChart.value, {
+                    type: 'bar',
+                    data: {
+                        labels: monthlyCache.map(d => d.month.slice(5) + '月'),
+                        datasets: [{
+                            label: '租金收入 (元)',
+                            data: monthlyCache.map(d => d.income),
+                            backgroundColor: 'rgba(79, 195, 247, 0.8)',
+                            borderRadius: 6
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: {
+                            legend: {
+                                display: true,
+                                position: 'top',
+                                labels: { color: textColor }
+                            }
+                        },
+                        scales: {
+                            x: {
+                                ticks: { color: textColor },
+                                grid: { color: gridColor }
+                            },
+                            y: {
+                                beginAtZero: true,
+                                ticks: { color: textColor },
+                                grid: { color: gridColor }
+                            }
+                        }
+                    }
+                });
+            }
+            
+            if (expenseChart.value) {
+                const colors = ['#4fc3f7', '#ff9800', '#4caf50', '#ff5757', '#9c27b0', '#00bcd4'];
+                const data = expenseCache.length > 0 ? expenseCache : [{ expense_type: '暂无数据', total: 1 }];
+                expenseChartInstance = new Chart(expenseChart.value, {
+                    type: 'pie',
+                    data: {
+                        labels: data.map(d => d.expense_type || '其他'),
+                        datasets: [{
+                            data: data.map(d => d.total),
+                            backgroundColor: colors.slice(0, data.length)
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: {
+                            legend: {
+                                position: 'bottom',
+                                labels: { color: textColor }
+                            }
+                        }
+                    }
+                });
+            }
+        };
+        
         const loadData = async () => {
             overview.value = await api('/statistics/overview') || {};
             roi.value = await api('/statistics/annual-roi') || {};
             propertyIncome.value = await api('/statistics/property-income') || [];
-            
-            const monthlyData = await api('/statistics/monthly-income') || [];
-            const expenseData = await api('/statistics/expense-types') || [];
-            
-            setTimeout(() => {
-                destroyCharts();
-                
-                if (incomeChart.value) {
-                    incomeChartInstance = new Chart(incomeChart.value, {
-                        type: 'bar',
-                        data: {
-                            labels: monthlyData.map(d => d.month.slice(5) + '月'),
-                            datasets: [{
-                                label: '租金收入 (元)',
-                                data: monthlyData.map(d => d.income),
-                                backgroundColor: 'rgba(79, 195, 247, 0.8)',
-                                borderRadius: 6
-                            }]
-                        },
-                        options: {
-                            responsive: true,
-                            maintainAspectRatio: false,
-                            plugins: { legend: { display: true, position: 'top' } },
-                            scales: { y: { beginAtZero: true } }
-                        }
-                    });
-                }
-                
-                if (expenseChart.value) {
-                    const colors = ['#4fc3f7', '#ff9800', '#4caf50', '#ff5757', '#9c27b0', '#00bcd4'];
-                    const data = expenseData.length > 0 ? expenseData : [{ expense_type: '暂无数据', total: 1 }];
-                    expenseChartInstance = new Chart(expenseChart.value, {
-                        type: 'pie',
-                        data: {
-                            labels: data.map(d => d.expense_type || '其他'),
-                            datasets: [{
-                                data: data.map(d => d.total),
-                                backgroundColor: colors.slice(0, data.length)
-                            }]
-                        },
-                        options: {
-                            responsive: true,
-                            maintainAspectRatio: false,
-                            plugins: { legend: { position: 'bottom' } }
-                        }
-                    });
-                }
-            }, 100);
+            monthlyCache = await api('/statistics/monthly-income') || [];
+            expenseCache = await api('/statistics/expense-types') || [];
+            setTimeout(renderCharts, 100);
+        };
+        
+        const handleThemeChange = () => {
+            setTimeout(renderCharts, 50);
         };
         
         const exportData = (type) => {
             window.open(`${API_BASE}/exports/${type}`, '_blank');
         };
         
-        onMounted(loadData);
+        onMounted(() => {
+            loadData();
+            window.addEventListener('theme-changed', handleThemeChange);
+        });
         
         return { overview, roi, propertyIncome, incomeChart, expenseChart, 
                  formatMoney, maxIncome, exportData };
@@ -1907,6 +2099,7 @@ const App = {
     setup() {
         const showReminders = ref(false);
         const reminders = ref({ contracts: [], rents: [] });
+        const isDarkMode = ref(false);
         
         const reminderCount = computed(() => {
             return (reminders.value.contracts?.length || 0) + (reminders.value.rents?.length || 0);
@@ -1922,12 +2115,37 @@ const App = {
             reminders.value = data;
         };
         
+        const initTheme = () => {
+            const saved = localStorage.getItem('theme');
+            if (saved === 'dark' || (!saved && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
+                isDarkMode.value = true;
+                document.body.classList.add('dark');
+            }
+        };
+        
+        const toggleTheme = () => {
+            isDarkMode.value = !isDarkMode.value;
+            if (isDarkMode.value) {
+                document.body.classList.add('dark');
+                localStorage.setItem('theme', 'dark');
+            } else {
+                document.body.classList.remove('dark');
+                localStorage.setItem('theme', 'light');
+            }
+            updateChartTheme();
+        };
+        
+        const updateChartTheme = () => {
+            window.dispatchEvent(new CustomEvent('theme-changed', { detail: { dark: isDarkMode.value } }));
+        };
+        
         onMounted(() => {
+            initTheme();
             loadReminders();
             setInterval(loadReminders, 60000);
         });
         
-        return { showReminders, reminders, reminderCount, currentPageTitle };
+        return { showReminders, reminders, reminderCount, currentPageTitle, isDarkMode, toggleTheme };
     }
 };
 

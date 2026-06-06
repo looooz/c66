@@ -52,6 +52,10 @@
                         <span>收支统计</span>
                     </router-link>
                 </nav>
+                <div class="theme-toggle" @click="toggleTheme">
+                    <i :class="isDarkMode ? 'ri-sun-line' : 'ri-moon-line'"></i>
+                    <span>{{ isDarkMode ? '亮色模式' : '暗色模式' }}</span>
+                </div>
                 <div class="reminders-badge" v-if="reminderCount > 0" @click="showReminders = true">
                     <i class="ri-notification-line"></i>
                     <span class="badge">{{ reminderCount }}</span>

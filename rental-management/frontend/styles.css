@@ -679,3 +679,328 @@ tr:hover {
         grid-template-columns: 1fr;
     }
 }
+
+.attachment-upload-area {
+    width: 100%;
+}
+
+.attachment-placeholder {
+    border: 2px dashed #ddd;
+    border-radius: 10px;
+    padding: 30px;
+    text-align: center;
+    cursor: pointer;
+    transition: all 0.3s;
+    background: #fafafa;
+}
+
+.attachment-placeholder:hover {
+    border-color: #4fc3f7;
+    background: rgba(79, 195, 247, 0.05);
+}
+
+.attachment-placeholder i {
+    font-size: 40px;
+    color: #999;
+    margin-bottom: 10px;
+    display: block;
+}
+
+.attachment-placeholder p {
+    font-size: 14px;
+    font-weight: 500;
+    color: #333;
+    margin-bottom: 4px;
+}
+
+.attachment-placeholder span {
+    font-size: 12px;
+    color: #999;
+}
+
+.attachment-uploading {
+    border: 2px dashed #4fc3f7;
+    border-radius: 10px;
+    padding: 30px;
+    text-align: center;
+    color: #4fc3f7;
+    font-weight: 500;
+    background: rgba(79, 195, 247, 0.05);
+}
+
+.attachment-uploading i {
+    font-size: 24px;
+    margin-right: 8px;
+    vertical-align: middle;
+}
+
+.attachment-item {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 12px 16px;
+    background: #f8f9fa;
+    border-radius: 10px;
+    border: 1px solid #e9ecef;
+}
+
+.attachment-icon {
+    width: 48px;
+    height: 48px;
+    border-radius: 8px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 24px;
+    flex-shrink: 0;
+}
+
+.attachment-icon.pdf { background: rgba(255, 87, 87, 0.15); color: #ff5757; }
+.attachment-icon.image { background: rgba(76, 175, 80, 0.15); color: #4caf50; }
+.attachment-icon.word { background: rgba(33, 150, 243, 0.15); color: #2196f3; }
+.attachment-icon.other { background: rgba(158, 158, 158, 0.15); color: #9e9e9e; }
+
+.attachment-info {
+    flex: 1;
+    min-width: 0;
+}
+
+.attachment-name {
+    font-size: 14px;
+    font-weight: 500;
+    color: #333;
+    margin-bottom: 2px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.attachment-type {
+    font-size: 12px;
+    color: #999;
+}
+
+.attachment-actions {
+    display: flex;
+    gap: 8px;
+    flex-shrink: 0;
+}
+
+.preview-modal {
+    max-width: 900px;
+    max-height: 90vh;
+}
+
+.preview-body {
+    padding: 0;
+    min-height: 500px;
+}
+
+.preview-image {
+    width: 100%;
+    height: auto;
+    max-height: 75vh;
+    object-fit: contain;
+    display: block;
+}
+
+.preview-pdf {
+    width: 100%;
+    height: 75vh;
+    border: none;
+}
+
+.preview-unsupported {
+    padding: 60px 20px;
+    text-align: center;
+    color: #999;
+}
+
+.preview-unsupported i {
+    font-size: 64px;
+    margin-bottom: 16px;
+    display: block;
+}
+
+.preview-unsupported p {
+    margin-bottom: 20px;
+    font-size: 14px;
+}
+
+.theme-toggle {
+    position: absolute;
+    bottom: 80px;
+    left: 20px;
+    right: 20px;
+    background: rgba(255, 255, 255, 0.1);
+    border: 1px solid rgba(255, 255, 255, 0.2);
+    border-radius: 10px;
+    padding: 12px 16px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    cursor: pointer;
+    transition: all 0.3s;
+    color: rgba(255, 255, 255, 0.8);
+}
+
+.theme-toggle:hover {
+    background: rgba(255, 255, 255, 0.15);
+    color: #fff;
+}
+
+.theme-toggle i {
+    font-size: 20px;
+}
+
+.theme-toggle span {
+    font-size: 14px;
+    font-weight: 500;
+}
+
+body.dark {
+    --bg-primary: #1a1a2e;
+    --bg-secondary: #16213e;
+    --bg-card: #0f3460;
+    --text-primary: #e4e4e7;
+    --text-secondary: #a1a1aa;
+    --border-color: #2d3748;
+}
+
+body.dark {
+    background: var(--bg-primary);
+    color: var(--text-primary);
+}
+
+body.dark .sidebar {
+    background: linear-gradient(180deg, #0f0f1a 0%, #1a1a2e 100%);
+}
+
+body.dark .top-bar {
+    background: var(--bg-secondary);
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
+}
+
+body.dark .top-bar h2 {
+    color: var(--text-primary);
+}
+
+body.dark .card {
+    background: var(--bg-secondary);
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
+}
+
+body.dark .card-header h3 {
+    color: var(--text-primary);
+}
+
+body.dark .stat-card {
+    background: var(--bg-secondary);
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
+}
+
+body.dark .stat-info h3 {
+    color: var(--text-primary);
+}
+
+body.dark .stat-info p {
+    color: var(--text-secondary);
+}
+
+body.dark table thead {
+    background: var(--bg-card);
+}
+
+body.dark th {
+    color: var(--text-secondary);
+    border-bottom-color: var(--border-color);
+}
+
+body.dark td {
+    border-bottom-color: var(--border-color);
+    color: var(--text-primary);
+}
+
+body.dark tr:hover {
+    background: var(--bg-card);
+}
+
+body.dark .form-group input,
+body.dark .form-group select,
+body.dark .form-group textarea {
+    background: var(--bg-card);
+    border-color: var(--border-color);
+    color: var(--text-primary);
+}
+
+body.dark .form-group input:focus,
+body.dark .form-group select:focus,
+body.dark .form-group textarea:focus {
+    border-color: #4fc3f7;
+}
+
+body.dark .modal {
+    background: var(--bg-secondary);
+}
+
+body.dark .modal-header {
+    border-bottom-color: var(--border-color);
+}
+
+body.dark .modal-header h3 {
+    color: var(--text-primary);
+}
+
+body.dark .modal-footer {
+    border-top-color: var(--border-color);
+}
+
+body.dark .btn-secondary {
+    background: var(--bg-card);
+    color: var(--text-primary);
+}
+
+body.dark .btn-secondary:hover {
+    background: var(--border-color);
+}
+
+body.dark .chart-container {
+    background: var(--bg-secondary);
+}
+
+body.dark .chart-container h3 {
+    color: var(--text-primary);
+}
+
+body.dark .attachment-placeholder {
+    background: var(--bg-card);
+    border-color: var(--border-color);
+}
+
+body.dark .attachment-placeholder i {
+    color: var(--text-secondary);
+}
+
+body.dark .attachment-placeholder p {
+    color: var(--text-primary);
+}
+
+body.dark .attachment-placeholder span {
+    color: var(--text-secondary);
+}
+
+body.dark .attachment-item {
+    background: var(--bg-card);
+    border-color: var(--border-color);
+}
+
+body.dark .attachment-name {
+    color: var(--text-primary);
+}
+
+body.dark .filter-bar input,
+body.dark .filter-bar select {
+    background: var(--bg-card);
+    border-color: var(--border-color);
+    color: var(--text-primary);
+}
